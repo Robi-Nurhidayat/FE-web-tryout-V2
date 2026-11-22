@@ -1,33 +1,4 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
-
-// import tailwindcss from "@tailwindcss/vite";
-
-// export default defineNuxtConfig({
-//   compatibilityDate: '2025-07-15',
-//   devtools: { enabled: true },
-//   modules: ['@nuxt/eslint']
-// })
-
-// import tailwindcss from "@tailwindcss/vite";
-
-// export default defineNuxtConfig({
-//   ssr: false,
-//   compatibilityDate: "2025-07-15",
-//   devtools: { enabled: true },
-//   runtimeConfig: {
-//     public: {
-//       // Ambil dari .env, fallback ke localhost jika tidak ada
-//       apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || 'http://localhost:9000'
-//     }
-//   },
-//   css: ['~/assets/css/main.css'],
-//   vite: {
-//     plugins: [
-//       tailwindcss(),
-//     ],
-//   },
-// });
-
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineNuxtConfig({
@@ -43,16 +14,46 @@ export default defineNuxtConfig({
     }
   },
 
+  // ✅ Ikon Nuxt UI di-bundle ke aplikasi (tidak diambil dari api.iconify.design)
+  // Butuh: npm install -D @iconify-json/lucide
+    // ✅ Semua ikon dari bundle sendiri, TIDAK PERNAH diambil dari api.iconify.design
+  icon: {
+    provider: 'none',        // jangan ambil ikon dari server mana pun
+    fallbackToApi: false,    // kalau ikon tidak ada di bundle, jangan cari ke internet
+    clientBundle: {
+      scan: true,            // ikon yang Anda tulis di kode (i-heroicons-..., i-lucide-...)
+      // Ikon bawaan komponen Nuxt UI yang tidak terpindai otomatis
+      icons: [
+        'lucide:x',
+        'lucide:check',
+        'lucide:loader-circle',
+        'lucide:chevron-down',
+        'lucide:chevron-up',
+        'lucide:chevron-left',
+        'lucide:chevron-right',
+        'lucide:circle-check',
+        'lucide:circle-x',
+        'lucide:circle-alert',
+        'lucide:info',
+        'lucide:triangle-alert',
+        'lucide:eye',
+        'lucide:eye-off',
+        'lucide:search'
+      ]
+    }
+  },
+
   css: ['~/assets/css/main.css'],
 
   vite: {
     plugins: [tailwindcss()],
     server: {
       allowedHosts: true,
-      proxy:{}
+      proxy: {}
     }
   },
-   app: {
+
+  app: {
     head: {
       title: 'Nyoba ASN',
       link: [

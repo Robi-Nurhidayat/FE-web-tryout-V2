@@ -23,7 +23,7 @@ useSeoMeta({
           <ul class="space-y-3 text-slate-300">
             <!-- <li>WhatsApp: <span class="font-semibold text-white">085793387662</span></li> -->
             <li>Email: <span class="font-semibold text-white">nyobaasn.cs@gmail.com</span></li>
-            <li>Jam layanan: <span class="font-semibold text-white">08.00 - 20.00 WIB</span></li>
+            <li>Jam layanan: <span class="font-semibold text-white">08.00 - 19.00 WIB</span></li>
           </ul>
 
           <!-- <a

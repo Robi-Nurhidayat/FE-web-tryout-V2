@@ -185,7 +185,8 @@ const handleRegisterAnother = () => {
                 ASN.</span>
             </h1>
             <p class="text-blue-100 text-lg leading-relaxed max-w-md font-medium">
-              Akses sistem simulasi CAT yang dirancang khusus untuk menguji dan melatih kesiapanmu menghadapi seleksi resmi.
+              Akses sistem simulasi CAT yang dirancang khusus untuk menguji dan melatih kesiapanmu menghadapi seleksi
+              resmi.
             </p>
           </div>
 
@@ -240,8 +241,7 @@ const handleRegisterAnother = () => {
               class="inline-flex items-center gap-2 text-sm font-bold text-slate-400 hover:text-orange-500 transition-colors group">
               <svg class="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" fill="none"
                 stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3"
-                  d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
               Kembali ke Beranda
             </NuxtLink>
@@ -325,11 +325,12 @@ const handleRegisterAnother = () => {
               </div>
 
               <div class="space-y-4">
-                <a href="https://mail.google.com/" target="_blank"
+
+                <a href="https://mail.google.com/" target="_blank" rel="noopener noreferrer"
                   class="w-full flex justify-center items-center gap-2 bg-white border-2 border-indigo-600 text-indigo-600 py-3.5 rounded-2xl font-extrabold hover:bg-indigo-50 transition-all active:scale-[0.98]">
-                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                    <path
-                      d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z" />
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                   </svg>
                   Buka Gmail Sekarang
                 </a>
@@ -356,10 +357,7 @@ const handleRegisterAnother = () => {
             </header>
 
             <div class="mb-6 flex justify-center">
-              <GoogleLogin
-                :callback="handleGoogleLogin"
-                prompt
-              />
+              <GoogleLogin :callback="handleGoogleLogin" prompt />
             </div>
 
             <div class="relative flex items-center mb-6">

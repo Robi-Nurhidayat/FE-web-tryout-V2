@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useNuxtApp, useAsyncData } from '#imports'
 
@@ -91,6 +91,34 @@ const refreshAllHistory = () => {
 
 const goBack = () => router.back()
 
+// ==========================================
+// ✅ BARU: POP-UP KONFIRMASI MULAI UJIAN
+// ==========================================
+const showStartModal = ref(false)
+const isStarting = ref(false)
+
+const openStartModal = () => {
+  showStartModal.value = true
+}
+
+const closeStartModal = () => {
+  if (isStarting.value) return
+  showStartModal.value = false
+}
+
+const confirmStartExam = async () => {
+  if (isStarting.value) return
+
+  isStarting.value = true
+
+  try {
+    await router.push(`/tryout/${questionBankId}/start-exam`)
+  } finally {
+    isStarting.value = false
+    showStartModal.value = false
+  }
+}
+
 // ── Data Statis ──
 const tips = [
   'Pastikan koneksi internet Anda stabil selama pengerjaan tryout untuk menghindari data tidak tersimpan.',
@@ -154,8 +182,9 @@ const techReqs = [
             <h1 class="text-3xl md:text-4xl font-extrabold mb-3 tracking-tight">
               {{ tryoutDetail?.title || 'Persiapan Tryout' }}
             </h1>
+            <!-- ✅ DIUBAH: teks ajakan berdoa -->
             <p class="text-lg font-medium max-w-2xl text-white/70">
-              {{ tryoutDetail?.description || 'Pastikan Anda dalam keadaan siap dan fokus sebelum memulai pengerjaan.'
+              {{ tryoutDetail?.description || 'Pastikan Anda berdoa terlebih dahulu sesuai keyakinan masing-masing sebelum memulai pengerjaan.'
               }}
             </p>
           </div>
@@ -251,13 +280,14 @@ const techReqs = [
                 </div>
               </div>
 
-              <NuxtLink :to="`/tryout/${questionBankId}/start-exam`" class="w-full font-extrabold py-4 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2
+              <!-- ✅ DIUBAH: tombol membuka pop-up konfirmasi dulu -->
+              <button type="button" @click="openStartModal" class="w-full font-extrabold py-4 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2
                        bg-tryout-accent hover:opacity-90 text-white shadow-lg hover:-translate-y-0.5">
                 Mulai Ujian Sekarang
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                 </svg>
-              </NuxtLink>
+              </button>
 
               <p class="text-xs text-center mt-4 flex items-center justify-center gap-1 font-medium text-tryout-subtle">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -358,5 +388,77 @@ const techReqs = [
 
       </div>
     </div>
+
+    <!-- ========================================== -->
+    <!-- ✅ BARU: POP-UP KONFIRMASI MULAI UJIAN      -->
+    <!-- ========================================== -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showStartModal" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div class="absolute inset-0 bg-slate-900/60 dark:bg-black/60 backdrop-blur-sm" @click="closeStartModal"></div>
+
+          <div
+            class="relative z-10 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden bg-tryout-surface border border-tryout-border">
+
+            <div class="p-6 flex justify-center border-b bg-tryout-accent/10 border-tryout-divider">
+              <div class="w-16 h-16 rounded-full flex items-center justify-center bg-tryout-accent/20 text-3xl">
+                🤲
+              </div>
+            </div>
+
+            <div class="p-6 text-center">
+              <h3 class="text-xl font-extrabold mb-2 text-tryout-text">Siap Memulai Ujian?</h3>
+              <p class="text-sm leading-relaxed text-tryout-muted">
+                Sebelum memulai, mari berdoa terlebih dahulu sesuai keyakinan masing-masing.
+              </p>
+
+              <div class="mt-5 p-4 rounded-xl text-left space-y-2 bg-tryout-hover border border-tryout-border">
+                <p class="text-xs font-medium text-tryout-text flex items-start gap-2">
+                  <span>⏱️</span>
+                  <span>Waktu <strong>{{ tryoutDetail?.duration || '-' }} menit</strong> langsung berjalan setelah Anda menekan <strong>Ya, Mulai Sekarang</strong>.</span>
+                </p>
+                <p class="text-xs font-medium text-tryout-text flex items-start gap-2">
+                  <span>📶</span>
+                  <span>Pastikan koneksi internet stabil.</span>
+                </p>
+                <p class="text-xs font-medium text-tryout-text flex items-start gap-2">
+                  <span>⚠️</span>
+                  <span>Jangan menutup tab atau memuat ulang halaman selama ujian berlangsung.</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="p-6 flex flex-col-reverse sm:flex-row gap-3 bg-tryout-hover/50 border-t border-tryout-divider">
+              <button type="button" @click="closeStartModal" :disabled="isStarting"
+                class="flex-1 px-4 py-2.5 rounded-xl font-bold transition disabled:opacity-50 bg-tryout-surface border border-tryout-border text-tryout-text hover:bg-tryout-hover active:scale-[0.98]">
+                Batal
+              </button>
+              <button type="button" @click="confirmStartExam" :disabled="isStarting"
+                class="flex-1 px-4 py-2.5 rounded-xl font-bold text-white transition flex justify-center items-center gap-2 disabled:opacity-70 bg-tryout-accent hover:opacity-90 shadow-md active:scale-[0.98]">
+                <svg v-if="isStarting" class="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                {{ isStarting ? 'Membuka...' : 'Ya, Mulai Sekarang' }}
+              </button>
+            </div>
+
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
+
+<style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+</style>

@@ -329,7 +329,7 @@ onBeforeUnmount(() => {
           </NuxtLink>
 
 
-          <NuxtLink to="/profile"
+          <NuxtLink to="/ulasan"
             class="flex items-center gap-3 px-2 py-2 text-slate-200 hover:text-blue-300 transition text-sm font-medium"
             @click="isMobileMenuOpen = false">
             <i class="pi pi-star-fill"></i> Ulasan

@@ -449,7 +449,6 @@ const copyToClipboard = async (text) => {
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=DM+Mono:wght@400;500&display=swap');
 .font-sans { font-family: 'Plus Jakarta Sans', sans-serif; }
 .font-mono { font-family: 'DM Mono', monospace; }
 </style>
