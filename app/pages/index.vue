@@ -394,10 +394,10 @@ const faqs = [
     question: 'Apakah soal tryout sesuai dengan standar tes CPNS?',
     answer: 'Ya, soal disusun dan disesuaikan dengan pedoman kisi-kisi resmi dari KemenPAN-RB.'
   },
-  {
-    question: 'Apakah soal tryout sama dengan soal ujian asli?',
-    answer: 'Tidak. Soal tryout adalah soal latihan yang disusun mengikuti kisi-kisi, bukan bocoran soal ujian. Tujuannya membiasakan kamu dengan jenis soal, batas waktu, dan sistem CAT.'
-  },
+  // {
+  //   question: 'Apakah soal tryout sama dengan soal ujian asli?',
+  //   answer: 'Tidak. Soal tryout adalah soal latihan yang disusun mengikuti kisi-kisi, bukan bocoran soal ujian. Tujuannya membiasakan kamu dengan jenis soal, batas waktu, dan sistem CAT.'
+  // },
   {
     question: 'Bagaimana cara mengakses paket yang sudah dibeli?',
     answer: 'Setelah pembayaran otomatis terverifikasi, paket langsung aktif di akunmu. Kamu bisa mengerjakannya kapan saja melalui HP maupun laptop.'
@@ -411,6 +411,9 @@ const faqs = [
     answer: 'Bukan. Nyoba ASN adalah platform latihan mandiri dan tidak berafiliasi dengan BKN, KemenPAN-RB, maupun instansi pemerintah mana pun. Informasi resmi seleksi tetap merujuk ke kanal resmi pemerintah.'
   }
 ]
+
+// ✅ BARU: link grup Telegram umum (ganti dengan link grup Anda)
+const TELEGRAM_GROUP_URL = 'https://t.me/+IMjNwRidd2diNjU1'
 </script>
 
 <template>
@@ -433,7 +436,7 @@ const faqs = [
             <div
               class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-orange-400 font-bold text-sm mb-6">
               <span class="w-2 h-2 rounded-full bg-orange-500 motion-safe:animate-pulse"></span>
-              Persiapan Tes CPNS 2026
+              Persiapan Tes CPNS 2026/2027
             </div>
 
             <h1 class="text-5xl sm:text-6xl lg:text-[4.5rem] font-extrabold text-white leading-[1.1] mb-6">
@@ -790,9 +793,8 @@ const faqs = [
         </div>
 
         <p class="text-white text-xl sm:text-2xl font-semibold leading-snug">
-          Soal tryout disusun dengan bantuan
-          <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">Artificial
-            Intelligence (AI)</span>
+          Soal tryout disusun dengan dukungan teknologi <br>
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">Artificial Intelligence (AI)</span>
         </p>
       </div>
     </section>
@@ -949,10 +951,10 @@ const faqs = [
           </div>
         </div>
 
-        <p class="text-xs text-gray-400 text-center mt-6 font-medium max-w-2xl mx-auto">
+        <!-- <p class="text-xs text-gray-400 text-center mt-6 font-medium max-w-2xl mx-auto">
           Mengacu pada nilai ambang batas {{ AMBANG_BATAS.sumber }}. Ketentuan untuk tahun seleksi berikutnya bisa
           berbeda, jadi selalu cek pengumuman resmi.
-        </p>
+        </p> -->
       </div>
     </section>
 
@@ -1101,6 +1103,33 @@ const faqs = [
             </div>
           </details>
         </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ✅ BARU: BANNER KOMUNITAS TELEGRAM         -->
+    <!-- ========================================== -->
+    <section class="px-4 sm:px-6 lg:px-8 pt-4">
+      <div
+        class="max-w-4xl mx-auto rounded-3xl border border-sky-100 bg-sky-50 p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
+        <div class="w-16 h-16 rounded-2xl bg-sky-500 text-white flex items-center justify-center flex-shrink-0 shadow-md">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z" />
+          </svg>
+        </div>
+
+        <div class="flex-1">
+          <h3 class="text-xl font-extrabold text-gray-900">Gabung Komunitas Nyoba ASN</h3>
+          <p class="text-gray-600 font-medium mt-1">
+            Diskusi soal, berbagi info seleksi, dan tanya jawab bareng sesama pejuang ASN di grup Telegram.
+          </p>
+        </div>
+
+        <a :href="TELEGRAM_GROUP_URL" target="_blank" rel="noopener noreferrer"
+          class="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-white bg-sky-500 hover:bg-sky-600 transition-colors shadow-md text-center whitespace-nowrap">
+          Gabung Grup Telegram
+        </a>
       </div>
     </section>
 

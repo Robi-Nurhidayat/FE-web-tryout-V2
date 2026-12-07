@@ -1,13 +1,26 @@
-### ===== GANTI 3 NILAI INI =====
+### ===== GANTI NILAI INI =====
 @baseUrl = http://localhost:8080
-@token = eyJhbGciOiJIUzI1NiJ9.TEMPEL_TOKEN_ADMIN_DI_SINI
+@adminEmail = robi@gmail.com
+@adminPassword = 123
 @bankId = xYz12
+
+### 0. LOGIN ADMIN (klik "Send Request" ini dulu)
+# @name login
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### Token otomatis diambil dari hasil login di atas
+@token = {{login.response.body.$.data.token}}
 
 ### 1. Buat 200 peserta palsu (percobaan ke-1)
 POST {{baseUrl}}/api/v1/dev/leaderboard-seeder?questionBankId={{bankId}}&count=200&attempt=1
 Authorization: Bearer {{token}}
 
-### 2. Buat 200 peserta palsu (percobaan ke-3)
-POST {{baseUrl}}/api/v1/dev/leaderboard-seeder?questionBankId={{bankId}}&count=200&attempt=3
+### 2. Hapus SEMUA peserta palsu
+DELETE {{baseUrl}}/api/v1/dev/leaderboard-seeder
 Authorization: Bearer {{token}}
-

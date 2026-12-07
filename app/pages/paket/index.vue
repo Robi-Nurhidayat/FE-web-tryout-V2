@@ -42,6 +42,28 @@ const allPackets = computed(() =>
     : []
 )
 
+/*
+ * ✅ BARU: STATUS PAKET
+ * - TERSEDIA      : tampil & bisa dibeli
+ * - SEGERA_HADIR  : tampil dengan badge, tidak bisa diklik
+ * - DISEMBUNYIKAN : tidak tampil
+ * Paket lama tanpa status dianggap TERSEDIA.
+ */
+const getPacketStatus = (packet) => {
+  return String(packet?.status || 'TERSEDIA').toUpperCase()
+}
+
+const isComingSoon = (packet) => {
+  return getPacketStatus(packet) === 'SEGERA_HADIR'
+}
+
+// Paket yang boleh terlihat pengunjung (tanpa yang disembunyikan)
+const visiblePackets = computed(() =>
+  allPackets.value.filter(packet =>
+    getPacketStatus(packet) !== 'DISEMBUNYIKAN'
+  )
+)
+
 const {
   data: positionsData
 } = await useAsyncData(
@@ -202,7 +224,8 @@ const pendingPacketSet = computed(() =>
 )
 
 const availablePackets = computed(() => {
-  return allPackets.value.filter(packet => {
+  // ✅ DIUBAH: mulai dari paket yang terlihat, lalu "Segera Hadir" ditaruh paling akhir
+  const filtered = visiblePackets.value.filter(packet => {
     const packetId =
       normalizeId(packet.id)
 
@@ -219,6 +242,11 @@ const availablePackets = computed(() => {
     return !alreadyPurchased
       && !hasActivePendingTransaction
   })
+
+  return [
+    ...filtered.filter(packet => !isComingSoon(packet)),
+    ...filtered.filter(packet => isComingSoon(packet))
+  ]
 })
 
 /*
@@ -252,7 +280,7 @@ const categories = computed(() => {
   return [
     'all',
     ...new Set(
-      allPackets.value
+      visiblePackets.value
         .map(packet => packet.category)
         .filter(Boolean)
     )
@@ -260,7 +288,7 @@ const categories = computed(() => {
 })
 
 const subCategories = computed(() => {
-  let packets = allPackets.value
+  let packets = visiblePackets.value
 
   if (selectedCategory.value !== 'all') {
     packets = packets.filter(
@@ -862,8 +890,21 @@ const isPageLoading = computed(() => {
         <article
           v-for="packet in paginatedPackets"
           :key="packet.id"
-          class="group rounded-[2rem] p-6 flex flex-col justify-between transition-all duration-500 bg-tryout-surface border border-tryout-border hover:border-tryout-accent/60 hover:shadow-xl"
+          class="group relative rounded-[2rem] p-6 flex flex-col justify-between transition-all duration-500 bg-tryout-surface border border-tryout-border"
+          :class="
+            isComingSoon(packet)
+              ? 'opacity-75 border-dashed'
+              : 'hover:border-tryout-accent/60 hover:shadow-xl'
+          "
         >
+          <!-- ✅ BARU: badge Segera Hadir -->
+          <span
+            v-if="isComingSoon(packet)"
+            class="absolute -top-3 left-6 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-amber-500 text-white shadow-md"
+          >
+            Segera Hadir
+          </span>
+
           <div>
             <div
               class="flex justify-between items-start mb-6 gap-2"
@@ -892,13 +933,34 @@ const isPageLoading = computed(() => {
             </div>
 
             <h3
-              class="text-xl font-bold mb-3 leading-tight capitalize transition-colors text-tryout-text group-hover:text-tryout-accent"
+              class="text-xl font-bold mb-3 leading-tight capitalize transition-colors text-tryout-text"
+              :class="isComingSoon(packet) ? '' : 'group-hover:text-tryout-accent'"
             >
               {{ packet.title }}
             </h3>
           </div>
 
-          <div class="pt-6 border-t border-tryout-divider">
+          <!-- ✅ BARU: tampilan kartu Segera Hadir (tanpa harga & tanpa tombol beli) -->
+          <div
+            v-if="isComingSoon(packet)"
+            class="pt-6 border-t border-tryout-divider"
+          >
+            <p class="text-sm font-semibold text-tryout-muted mb-5">
+              Paket sedang disiapkan. Pantau info rilisnya.
+            </p>
+
+            <span
+              class="block w-full text-center py-3.5 rounded-xl text-xs uppercase tracking-widest font-black bg-tryout-hover text-tryout-subtle cursor-not-allowed select-none"
+              aria-disabled="true"
+            >
+              Segera Hadir
+            </span>
+          </div>
+
+          <div
+            v-else
+            class="pt-6 border-t border-tryout-divider"
+          >
             <div
               class="flex items-center justify-between mb-5"
             >

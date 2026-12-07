@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 definePageMeta({
   layout: 'landing'
@@ -17,6 +17,13 @@ const isLoading = ref(true)
 
 const isCancelling = ref(null)
 const isContinuing = ref(null)
+
+/*
+ * ✅ BARU: state pop-up konfirmasi pembatalan
+ * (pengganti window.confirm bawaan browser).
+ */
+const cancelTarget = ref(null)
+const showCancelModal = computed(() => cancelTarget.value !== null)
 
 /*
  * =========================================================
@@ -63,6 +70,12 @@ const fetchHistory = async () => {
 
 onMounted(() => {
   fetchHistory()
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown)
+  document.body.style.overflow = ''
 })
 
 /*
@@ -177,17 +190,49 @@ const continuePayment = async (transaction) => {
  * Backend harus berhasil membatalkan di Paywuz terlebih dahulu,
  * baru status lokal berubah menjadi CANCELLED.
  */
-const cancelTransaction = async (transaction) => {
+
+// ✅ BARU: buka pop-up konfirmasi
+const openCancelModal = (transaction) => {
   if (!isPending(transaction)) {
     return
   }
 
-  const approved = window.confirm(
-    'Batalkan transaksi ini?\n\n'
-    + 'Invoice Paywuz akan dinonaktifkan dan tidak dapat dibayar lagi.'
-  )
+  cancelTarget.value = transaction
+}
 
-  if (!approved) {
+// ✅ BARU: tutup pop-up (tidak bisa ditutup saat proses berjalan)
+const closeCancelModal = () => {
+  if (isCancelling.value) {
+    return
+  }
+
+  cancelTarget.value = null
+}
+
+// ✅ BARU: tombol "Ya, Batalkan" di pop-up
+const confirmCancel = async () => {
+  if (!cancelTarget.value) {
+    return
+  }
+
+  await cancelTransaction(cancelTarget.value)
+  cancelTarget.value = null
+}
+
+// ✅ BARU: tombol Esc menutup pop-up
+const handleKeydown = (event) => {
+  if (event.key === 'Escape' && showCancelModal.value) {
+    closeCancelModal()
+  }
+}
+
+// ✅ BARU: kunci scroll halaman saat pop-up terbuka
+watch(showCancelModal, (isOpen) => {
+  document.body.style.overflow = isOpen ? 'hidden' : ''
+})
+
+const cancelTransaction = async (transaction) => {
+  if (!isPending(transaction)) {
     return
   }
 
@@ -688,7 +733,7 @@ const getStatusIcon = (status) => {
                     || isContinuing === transaction.orderId
                   "
                   class="flex-1 md:flex-none px-5 py-2.5 rounded-xl font-bold text-sm transition-all disabled:opacity-50 border border-red-300 dark:border-red-500/30 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10"
-                  @click="cancelTransaction(transaction)"
+                  @click="openCancelModal(transaction)"
                 >
                   {{
                     isCancelling === transaction.orderId
@@ -766,6 +811,113 @@ const getStatusIcon = (status) => {
         </article>
       </div>
     </div>
+
+    <!-- ========================================== -->
+    <!-- ✅ BARU: POP-UP KONFIRMASI PEMBATALAN       -->
+    <!-- ========================================== -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div
+          v-if="showCancelModal"
+          class="fixed inset-0 z-[150] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-modal-title"
+        >
+          <div
+            class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
+            @click="closeCancelModal"
+          ></div>
+
+          <div
+            class="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-tryout-border bg-tryout-surface shadow-2xl"
+          >
+            <div class="p-6 text-center">
+              <div
+                class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10"
+              >
+                <svg
+                  class="h-8 w-8 text-red-500"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                  />
+                </svg>
+              </div>
+
+              <h3
+                id="cancel-modal-title"
+                class="mb-2 text-xl font-extrabold text-tryout-text"
+              >
+                Batalkan Transaksi?
+              </h3>
+
+              <p class="text-sm leading-relaxed text-tryout-muted">
+                Tagihan pembayaran akan dinonaktifkan dan
+                <strong class="text-tryout-text">tidak dapat dibayar lagi</strong>.
+                Anda tetap bisa membeli paket ini kembali kapan saja.
+              </p>
+
+              <div
+                class="mt-5 space-y-1.5 rounded-xl border border-tryout-border bg-tryout-hover p-4 text-left"
+              >
+                <p class="text-xs text-tryout-subtle">
+                  Paket
+                </p>
+
+                <p class="font-bold text-tryout-text">
+                  {{ cancelTarget?.packetTitle || '-' }}
+                </p>
+
+                <p class="pt-1 font-mono text-xs text-tryout-muted">
+                  Order ID: {{ cancelTarget?.orderId }}
+                </p>
+
+                <p class="text-xs text-tryout-muted">
+                  Total:
+                  <strong class="text-tryout-text">
+                    {{ formatPrice(getCustomerPayment(cancelTarget)) }}
+                  </strong>
+                </p>
+              </div>
+            </div>
+
+            <div
+              class="flex flex-col-reverse gap-3 border-t border-tryout-divider bg-tryout-hover/50 p-6 sm:flex-row"
+            >
+              <button
+                type="button"
+                :disabled="!!isCancelling"
+                class="flex-1 rounded-xl border border-tryout-border bg-tryout-surface px-4 py-2.5 font-bold text-tryout-text transition hover:bg-tryout-hover active:scale-[0.98] disabled:opacity-50"
+                @click="closeCancelModal"
+              >
+                Kembali
+              </button>
+
+              <button
+                type="button"
+                :disabled="!!isCancelling"
+                class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-500 px-4 py-2.5 font-bold text-white shadow-md transition hover:bg-red-600 active:scale-[0.98] disabled:opacity-70"
+                @click="confirmCancel"
+              >
+                <span
+                  v-if="isCancelling"
+                  class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                ></span>
+
+                {{ isCancelling ? 'Membatalkan...' : 'Ya, Batalkan' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </main>
 </template>
 
@@ -777,5 +929,16 @@ const getStatusIcon = (status) => {
 
 .font-mono {
   font-family: 'DM Mono', monospace;
+}
+
+/* ✅ BARU: animasi pop-up */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>

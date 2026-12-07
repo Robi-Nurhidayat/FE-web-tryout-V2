@@ -573,11 +573,11 @@ const goBack = () => {
         <svg class="w-4 h-4 text-tryout-primary shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
-        <p class="text-xs leading-relaxed text-tryout-muted font-medium">
+        <!-- <p class="text-xs leading-relaxed text-tryout-muted font-medium">
           <strong class="text-tryout-text">Aturan Peringkat:</strong>
           diurutkan dari total poin tertinggi. Jika poin sama, ditentukan berdasarkan nilai per kategori,
           lalu durasi pengerjaan tercepat. Ranking hanya membandingkan peserta pada percobaan ke-{{ ranking?.attemptNumber }}.
-        </p>
+        </p> -->
       </div>
 
     </div>

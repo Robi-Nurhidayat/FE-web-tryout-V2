@@ -15,7 +15,20 @@ const position = ref('')
 const description = ref('')
 const price = ref('')
 const urlGroup = ref('')
+// ✅ BARU: status ketersediaan paket
+const status = ref('TERSEDIA')
 const isLoading = ref(false)
+
+// ✅ BARU: pilihan status
+const statusOptions = [
+  { value: 'TERSEDIA', label: 'Tersedia', hint: 'Tampil di halaman paket dan bisa dibeli.' },
+  { value: 'SEGERA_HADIR', label: 'Segera Hadir', hint: 'Tampil dengan badge "Segera Hadir" dan tidak bisa diklik.' },
+  { value: 'DISEMBUNYIKAN', label: 'Disembunyikan', hint: 'Tidak tampil di halaman paket (draf).' }
+]
+
+const selectedStatusHint = computed(() =>
+  statusOptions.find(option => option.value === status.value)?.hint || ''
+)
 
 // ✅ Fetch categories untuk dropdown
 const categories = ref([])
@@ -109,7 +122,8 @@ if (
         position: position.value.trim(),
         description: description.value.trim(),
         price: numericPrice,
-        urlGroup: urlGroup.value.trim()
+        urlGroup: urlGroup.value.trim(),
+        status: status.value
       },
     })
 
@@ -282,6 +296,25 @@ const confirmCancel = () => {
               </li>
             </ul>
           </div>
+        </div>
+
+        <!-- ✅ BARU: STATUS PAKET -->
+        <div>
+          <label class="block text-tryout-text mb-1.5 text-sm sm:text-base font-medium">
+            Status Paket <span class="text-red-500 dark:text-red-400">*</span>
+          </label>
+          <select
+            v-model="status"
+            class="w-full px-4 py-2.5 sm:py-2 border border-tryout-border rounded-lg focus:ring-2 focus:ring-tryout-primary focus:outline-none transition-shadow bg-tryout-surface text-tryout-text cursor-pointer"
+            :disabled="isLoading"
+          >
+            <option v-for="option in statusOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+          <p class="text-xs text-tryout-muted mt-1.5">
+            {{ selectedStatusHint }}
+          </p>
         </div>
 
         <div>

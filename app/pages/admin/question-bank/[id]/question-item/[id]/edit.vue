@@ -12,13 +12,21 @@ const config = useRuntimeConfig()
 const questionItemId = route.params.id
 const letters = ['A', 'B', 'C', 'D', 'E']
 
-// Tipe soal & tipe opsi (otomatis terdeteksi dari data, tidak bisa diganti)
-const questionType = ref('text') // 'text' | 'image'
-const optionType = ref('text')   // 'text' | 'image'
+// Tipe soal: 'text' | 'image' (sekarang BISA diganti, sama seperti halaman create)
+const questionType = ref('text')
 
+// Tipe opsi (hanya berlaku saat tipe soal = image): 'image' | 'text'
+const optionType = ref('image')
+
+// Tipe asli dari database (untuk info "tipe berubah")
+const originalQuestionType = ref('text')
+const originalOptionType = ref('text')
+
+// Opsi teks tampil jika soal teks, atau soal gambar dengan opsi teks
 const showTextOptions = computed(() =>
   questionType.value === 'text' || optionType.value === 'text'
 )
+// Opsi gambar hanya jika soal gambar dengan opsi gambar
 const showImageOptions = computed(() =>
   questionType.value === 'image' && optionType.value === 'image'
 )
@@ -128,14 +136,17 @@ const populateForm = () => {
     explanationImage: isValidImageUrl(data.explanationImage) ? data.explanationImage : null
   }
 
-  // Deteksi tipe soal
+  // Deteksi tipe soal dari data
   questionType.value = existingImages.value.questionImage ? 'image' : 'text'
 
-  // Deteksi tipe opsi
+  // Deteksi tipe opsi dari data
   const hasImageOption =
     letters.some(l => existingImages.value[`imageOption${l}`]) ||
     !!existingImages.value.correctAnswerImage
   optionType.value = hasImageOption ? 'image' : 'text'
+
+  originalQuestionType.value = questionType.value
+  originalOptionType.value = optionType.value
 
   // Deteksi kunci jawaban (untuk opsi teks)
   const key = (data.correctAnswerText || '').trim()
@@ -146,6 +157,27 @@ const populateForm = () => {
   }
 }
 populateForm()
+
+// Ada gambar opsi lama di server?
+const hasExistingOptionImages = computed(() =>
+  letters.some(l => existingImages.value[`imageOption${l}`]) ||
+  !!existingImages.value.correctAnswerImage
+)
+
+// Gambar lama yang akan dihapus kalau disimpan dengan tipe sekarang
+const willRemoveQuestionImage = computed(() =>
+  questionType.value === 'text' && !!existingImages.value.questionImage
+)
+const willRemoveOptionImages = computed(() =>
+  showTextOptions.value && hasExistingOptionImages.value
+)
+
+const isTypeChanged = computed(() =>
+  questionType.value !== originalQuestionType.value ||
+  (questionType.value === 'image' && optionType.value !== originalOptionType.value) ||
+  willRemoveQuestionImage.value ||
+  willRemoveOptionImages.value
+)
 
 const optionLabel = (opt) => {
   const text = formData.value[`option${opt}`]
@@ -187,12 +219,12 @@ const warn = (description) => {
 
 // ===== Submit =====
 const submitForm = async () => {
-  // Validasi
+  // ===== Validasi =====
   if (questionType.value === 'text') {
     if (!formData.value.questionText.trim()) return warn('Teks Pertanyaan wajib diisi!')
   } else {
     if (!files.value.questionImage && !existingImages.value.questionImage) {
-      return warn('Gambar Pertanyaan wajib ada!')
+      return warn('Gambar Pertanyaan wajib diisi!')
     }
   }
 
@@ -200,21 +232,34 @@ const submitForm = async () => {
     return warn('Pilih Kunci Jawaban Benar!')
   }
   if (showImageOptions.value && !files.value.correctAnswerImage && !existingImages.value.correctAnswerImage) {
-    return warn('Gambar Kunci Jawaban wajib ada!')
+    return warn('Gambar Kunci Jawaban wajib diisi!')
   }
 
-  // Salinan data (form asli tidak diubah)
+  // ===== Siapkan salinan data (form asli tidak diubah) =====
   const payload = { ...formData.value }
+  const filesToSend = { ...files.value }
 
-  if (questionType.value === 'image') payload.questionText = ''
+  if (questionType.value === 'image') {
+    payload.questionText = ''
+  } else {
+    filesToSend.questionImage = null
+  }
 
   if (showTextOptions.value) {
+    // Opsi teks: jangan kirim gambar opsi
+    ;['imageOptionA', 'imageOptionB', 'imageOptionC', 'imageOptionD', 'imageOptionE', 'correctAnswerImage']
+      .forEach(k => { filesToSend[k] = null })
     payload.correctAnswerText =
       payload[`option${selectedAnswerKey.value}`] || selectedAnswerKey.value
   } else {
+    // Opsi gambar: kosongkan teks opsi
     letters.forEach(l => { payload[`option${l}`] = '' })
     payload.correctAnswerText = ''
   }
+
+  // Penanda untuk backend: hapus gambar lama yang tidak dipakai lagi
+  payload.removeQuestionImage = willRemoveQuestionImage.value
+  payload.removeOptionImages = willRemoveOptionImages.value
 
   try {
     isLoading.value = true
@@ -227,8 +272,8 @@ const submitForm = async () => {
     })
 
     // Hanya kirim file baru; gambar lama dibiarkan oleh backend
-    Object.keys(files.value).forEach(key => {
-      if (files.value[key]) formDataToSend.append(key, files.value[key])
+    Object.keys(filesToSend).forEach(key => {
+      if (filesToSend[key]) formDataToSend.append(key, filesToSend[key])
     })
 
     const response = await $api(`/api/v1/question-items/${questionItemId}`, {
@@ -275,31 +320,35 @@ onUnmounted(() => {
 
       <form v-else @submit.prevent="submitForm" class="space-y-8">
 
-        <!-- ================= INFO TIPE (TERKUNCI) ================= -->
-        <div class="bg-tryout-hover border border-tryout-border rounded-xl p-4">
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="font-bold text-tryout-text">Tipe Soal:</span>
-            <span class="px-3 py-1.5 rounded-lg text-sm font-bold border"
-              :class="questionType === 'text'
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'bg-purple-600 text-white border-purple-600'">
-              {{ questionType === 'text' ? '📝 Soal Teks' : '🖼️ Soal Gambar' }}
-            </span>
+        <!-- ================= PILIH TIPE SOAL ================= -->
+        <div class="bg-tryout-hover border border-tryout-border rounded-xl p-4 flex flex-col sm:flex-row gap-4 items-center justify-center shadow-sm transition-colors">
+          <span class="font-bold text-tryout-text">Pilih Tipe Soal:</span>
 
-            <template v-if="questionType === 'image'">
-              <span class="font-bold text-tryout-text sm:ml-4">Opsi Jawaban:</span>
-              <span class="px-3 py-1.5 rounded-lg text-sm font-bold border"
-                :class="optionType === 'image'
-                  ? 'bg-purple-600 text-white border-purple-600'
-                  : 'bg-blue-600 text-white border-blue-600'">
-                {{ optionType === 'image' ? '🖼️ Opsi Gambar' : '📝 Opsi Teks' }}
-              </span>
-            </template>
+          <div class="flex gap-4">
+            <label class="flex items-center gap-2 cursor-pointer bg-tryout-surface border hover:bg-blue-50 dark:hover:bg-blue-900/20 px-5 py-3 rounded-lg shadow-sm transition-all"
+              :class="questionType === 'text' ? 'ring-2 ring-blue-500 border-blue-500 dark:ring-blue-400 dark:border-blue-400' : 'border-tryout-border'">
+              <input type="radio" v-model="questionType" value="text" class="w-5 h-5 text-blue-600 focus:ring-blue-500" :disabled="isLoading">
+              <span class="font-bold" :class="questionType === 'text' ? 'text-blue-700 dark:text-blue-400' : 'text-tryout-muted'">📝 Soal Teks</span>
+            </label>
+
+            <label class="flex items-center gap-2 cursor-pointer bg-tryout-surface border hover:bg-purple-50 dark:hover:bg-purple-900/20 px-5 py-3 rounded-lg shadow-sm transition-all"
+              :class="questionType === 'image' ? 'ring-2 ring-purple-500 border-purple-500 dark:ring-purple-400 dark:border-purple-400' : 'border-tryout-border'">
+              <input type="radio" v-model="questionType" value="image" class="w-5 h-5 text-purple-600 focus:ring-purple-500" :disabled="isLoading">
+              <span class="font-bold" :class="questionType === 'image' ? 'text-purple-700 dark:text-purple-400' : 'text-tryout-muted'">🖼️ Soal Gambar</span>
+            </label>
           </div>
-          <p class="text-xs text-tryout-muted mt-3 leading-relaxed">
-            Tipe soal tidak dapat diubah di halaman edit. Untuk mengubah tipe, buat soal baru lalu hapus soal lama.
-            Untuk mengganti gambar, cukup unggah file baru.
-          </p>
+        </div>
+
+        <!-- Info: tipe berubah -->
+        <div v-if="isTypeChanged"
+          class="rounded-xl border border-amber-300 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-900/10 px-4 py-3">
+          <p class="text-sm font-bold text-amber-700 dark:text-amber-400">Tipe soal diubah</p>
+          <ul class="mt-1 text-xs leading-relaxed text-amber-700 dark:text-amber-400 list-disc pl-5 space-y-0.5">
+            <li v-if="willRemoveQuestionImage">Gambar pertanyaan lama akan dihapus saat disimpan.</li>
+            <li v-if="willRemoveOptionImages">Gambar opsi dan gambar kunci jawaban lama akan dihapus saat disimpan.</li>
+            <li v-if="showImageOptions && originalOptionType === 'text'">Teks opsi dan kunci jawaban lama akan dikosongkan saat disimpan.</li>
+            <li>Perubahan baru berlaku setelah Anda klik <strong>Update Question</strong>.</li>
+          </ul>
         </div>
 
         <!-- ================= KONTEN SOAL & OPSI ================= -->
@@ -311,7 +360,7 @@ onUnmounted(() => {
           <h2 class="text-lg sm:text-xl font-bold text-tryout-text mb-6">Konten Soal & Opsi</h2>
 
           <!-- Pertanyaan: teks -->
-          <div v-if="questionType === 'text'" class="mb-6">
+          <div v-show="questionType === 'text'" class="mb-6">
             <label class="block text-tryout-text font-semibold mb-2">
               Teks Pertanyaan <span class="text-red-500 dark:text-red-400">*</span>
             </label>
@@ -321,7 +370,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Pertanyaan: gambar -->
-          <div v-else class="mb-6">
+          <div v-show="questionType === 'image'" class="mb-6">
             <label class="block text-tryout-text font-semibold mb-2">
               Gambar Pertanyaan <span class="text-red-500 dark:text-red-400">*</span>
             </label>
@@ -335,7 +384,7 @@ onUnmounted(() => {
             <input type="file" accept="image/*" @change="handleFileChange('questionImage', $event)"
               class="w-full px-4 py-2.5 sm:py-3 border border-tryout-border rounded-lg focus:ring-2 focus:ring-purple-500 focus:outline-none transition-shadow bg-tryout-surface text-tryout-text"
               :disabled="isLoading" />
-            <p class="text-xs text-tryout-muted mt-1">Kosongkan jika tidak ingin mengganti gambar.</p>
+            <p v-if="existingImages.questionImage" class="text-xs text-tryout-muted mt-1">Kosongkan jika tidak ingin mengganti gambar.</p>
 
             <div v-if="previews.questionImage" class="mt-3 relative inline-block">
               <p class="text-xs text-emerald-600 dark:text-emerald-400 mb-1">Gambar baru:</p>
@@ -345,8 +394,30 @@ onUnmounted(() => {
             </div>
           </div>
 
+          <!-- Pilihan tipe opsi (hanya untuk soal gambar) -->
+          <div v-show="questionType === 'image'"
+            class="mb-6 p-4 rounded-lg bg-tryout-surface border border-tryout-border flex flex-col sm:flex-row sm:items-center gap-3">
+            <span class="font-semibold text-tryout-text">Tipe Opsi Jawaban:</span>
+            <div class="flex gap-2">
+              <label class="cursor-pointer px-4 py-2 rounded-lg border text-sm font-bold transition-all"
+                :class="optionType === 'image'
+                  ? 'bg-purple-600 text-white border-purple-600'
+                  : 'bg-tryout-surface text-tryout-muted border-tryout-border hover:bg-tryout-hover'">
+                <input type="radio" v-model="optionType" value="image" class="sr-only" :disabled="isLoading" />
+                🖼️ Opsi Gambar
+              </label>
+              <label class="cursor-pointer px-4 py-2 rounded-lg border text-sm font-bold transition-all"
+                :class="optionType === 'text'
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-tryout-surface text-tryout-muted border-tryout-border hover:bg-tryout-hover'">
+                <input type="radio" v-model="optionType" value="text" class="sr-only" :disabled="isLoading" />
+                📝 Opsi Teks
+              </label>
+            </div>
+          </div>
+
           <!-- Opsi TEKS -->
-          <div v-if="showTextOptions">
+          <div v-show="showTextOptions">
             <div class="grid grid-cols-1 gap-4 mb-6">
               <div v-for="opt in letters" :key="`text-${opt}`">
                 <label class="block text-tryout-text font-semibold mb-2">Opsi {{ opt }}</label>
@@ -370,7 +441,7 @@ onUnmounted(() => {
           </div>
 
           <!-- Opsi GAMBAR -->
-          <div v-if="showImageOptions">
+          <div v-show="showImageOptions">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
               <div v-for="opt in letters" :key="`img-${opt}`">
                 <label class="block text-tryout-text font-semibold mb-2">Gambar Opsi {{ opt }}</label>

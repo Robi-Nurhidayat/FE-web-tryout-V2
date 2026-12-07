@@ -26,7 +26,7 @@ const jabatanName = computed(() => formatTitleCase(rawSlug))
 // 3. ✨ SEO Meta Tags
 useSeoMeta({
     title: `Tryout CPNS ${jabatanName.value} 2026 - Latihan Soal `,
-    description: `Kumpulan paket tryout CPNS terlengkap untuk formasi ${jabatanName.value}. Dilengkapi simulasi CAT, ranking nasional, dan pembahasan soal.`,
+    description: `Kumpulan paket tryout CPNS untuk formasi ${jabatanName.value}. Dilengkapi simulasi CAT, ranking nasional, dan pembahasan soal.`,
 })
 
 // 4. Fetch Semua Paket dari Backend

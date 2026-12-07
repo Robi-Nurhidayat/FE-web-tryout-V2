@@ -1,6 +1,7 @@
 <script setup>
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   onUnmounted,
@@ -44,6 +45,13 @@ const isLoadingPaymentMethods = ref(false)
 const paymentMethodsError = ref('')
 
 let intervalId = null
+
+/*
+ * ✅ BARU: jam berjalan agar tombol otomatis berubah
+ * tepat saat batas pembayaran habis.
+ */
+const now = ref(Date.now())
+let clockId = null
 
 /*
  * =========================================================
@@ -95,14 +103,26 @@ const formatPrice = (price) => {
   }).format(Number(price || 0))
 }
 
-const formatDate = (dateString) => {
-  if (!dateString) {
-    return '-'
+/*
+ * ✅ BARU: tanggal dari backend tidak membawa zona waktu,
+ * padahal nilainya waktu Jakarta (WIB). Tambahkan +07:00.
+ */
+const parseServerDate = (value) => {
+  if (!value) {
+    return null
   }
 
-  const date = new Date(dateString)
+  const text = String(value).replace(/(\.\d{3})\d+/, '$1')
+  const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(text)
+  const date = new Date(hasZone ? text : `${text}+07:00`)
 
-  if (Number.isNaN(date.getTime())) {
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+const formatDate = (dateString) => {
+  const date = parseServerDate(dateString)
+
+  if (!date) {
     return '-'
   }
 
@@ -120,6 +140,25 @@ const formatDate = (dateString) => {
  * STATUS TRANSAKSI
  * =========================================================
  */
+
+/*
+ * ✅ BARU: status yang ditampilkan.
+ * PENDING yang batas waktunya sudah lewat langsung dianggap EXPIRED.
+ */
+const displayStatus = computed(() => {
+  const status = String(transactionStatus.value || '').toUpperCase()
+
+  if (status === 'PENDING') {
+    const deadline = parseServerDate(expiredAt.value)
+
+    if (deadline && deadline.getTime() <= now.value) {
+      return 'EXPIRED'
+    }
+  }
+
+  return status
+})
+
 const checkTransactionStatus = async () => {
   if (!isLoggedIn.value) {
     isLoadingStatus.value = false
@@ -167,17 +206,69 @@ const stopStatusPolling = () => {
   }
 }
 
-onMounted(() => {
-  checkTransactionStatus()
+/*
+ * ✅ BARU: polling bisa dinyalakan ulang
+ * (sebelumnya sekali berhenti tidak pernah jalan lagi).
+ */
+const startStatusPolling = () => {
+  stopStatusPolling()
 
   intervalId = setInterval(
     checkTransactionStatus,
     10_000
   )
+}
+
+/*
+ * ✅ BARU: saat user menekan tombol Back dari halaman Paywuz,
+ * browser sering memulihkan halaman ini dari cache (bfcache)
+ * TANPA menjalankan onMounted lagi. Akibatnya modal metode
+ * pembayaran masih terbuka dan status masih yang lama.
+ * Di sini modal ditutup lalu status dicek ulang.
+ */
+const handlePageShow = (event) => {
+  if (event.persisted) {
+    showPaymentModal.value = false
+    selectedPaymentMethod.value = null
+    isProcessing.value = false
+
+    checkTransactionStatus()
+    startStatusPolling()
+  }
+}
+
+/*
+ * ✅ BARU: saat tab kembali aktif (misal dari aplikasi bank di HP),
+ * status langsung dicek ulang.
+ */
+const handleVisibilityChange = () => {
+  if (document.visibilityState === 'visible') {
+    checkTransactionStatus()
+  }
+}
+
+onMounted(() => {
+  checkTransactionStatus()
+  startStatusPolling()
+
+  clockId = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+
+  window.addEventListener('pageshow', handlePageShow)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onUnmounted(() => {
   stopStatusPolling()
+
+  if (clockId) {
+    clearInterval(clockId)
+    clockId = null
+  }
+
+  window.removeEventListener('pageshow', handlePageShow)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 
 /*
@@ -337,9 +428,8 @@ const handlePrimaryPurchaseAction = async () => {
     return
   }
 
-  const status = String(
-    transactionStatus.value || ''
-  ).toUpperCase()
+  // ✅ DIUBAH: pakai status tampilan (PENDING yang lewat waktu = EXPIRED)
+  const status = displayStatus.value
 
   if (status === 'PAID') {
     router.push(OWNED_PACKAGE_ROUTE)
@@ -692,6 +782,27 @@ const createPayment = async () => {
     }
 
     /*
+     * ✅ BARU: simpan status PENDING dan tutup modal SEBELUM
+     * pindah ke Paywuz. Jadi saat user menekan Back, halaman
+     * langsung menampilkan "Lanjutkan Pembayaran", bukan
+     * pilihan metode pembayaran lagi.
+     */
+    transactionStatus.value = String(
+      response?.data?.transactionStatus || 'PENDING'
+    ).toUpperCase()
+    expiredAt.value = response?.data?.expiredAt || null
+    existingPaymentMethod.value =
+      response?.data?.paymentMethod
+      || selectedPaymentMethod.value?.code
+      || null
+
+    showPaymentModal.value = false
+    selectedPaymentMethod.value = null
+    startStatusPolling()
+
+    await nextTick()
+
+    /*
      * TUJUAN PAKET BERBAYAR:
      * user diarahkan ke halaman Paywuz.
      */
@@ -903,33 +1014,68 @@ onBeforeUnmount(() => {
               class="absolute top-0 right-0 w-32 h-32 rounded-bl-full blur-2xl pointer-events-none bg-tryout-accent/10"
             ></div>
 
-            <div class="flex flex-wrap gap-3 mb-6 relative z-10">
+            <!-- Badge kategori & posisi -->
+            <div class="flex flex-wrap items-center gap-2 mb-5 relative z-10">
               <span
-                class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase bg-tryout-accent text-white shadow-lg"
+                class="inline-flex items-center px-3.5 py-1.5 rounded-full text-[11px] font-black tracking-widest uppercase bg-tryout-accent text-white shadow-sm"
               >
                 {{ packet.category }}
               </span>
 
               <span
                 v-if="packet.position"
-                class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold tracking-widest uppercase bg-tryout-hover border border-tryout-border text-tryout-muted"
+                class="inline-flex items-center max-w-full px-3.5 py-1.5 rounded-full text-xs font-semibold bg-tryout-hover border border-tryout-border text-tryout-muted"
               >
-                {{ packet.position }}
+                <span class="truncate">
+                  {{ packet.position }}
+                </span>
               </span>
             </div>
 
+            <!-- Judul -->
             <h1
-              class="text-3xl md:text-5xl font-black leading-tight mb-4 relative z-10 text-tryout-text"
+              class="text-2xl sm:text-3xl lg:text-4xl font-black leading-tight tracking-tight break-words relative z-10 text-tryout-text"
             >
               {{ packet.title }}
             </h1>
 
-            <p
+            <!-- Fokus materi -->
+            <div
               v-if="packet.subCategory"
-              class="text-lg font-medium relative z-10 text-tryout-muted"
+              class="mt-6 pt-6 border-t border-tryout-divider flex items-start gap-3 relative z-10"
             >
-              {{ packet.subCategory }}
-            </p>
+              <span
+                class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-tryout-primary/10"
+              >
+                <svg
+                  class="w-5 h-5 text-tryout-primary"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+                  />
+                </svg>
+              </span>
+
+              <div class="min-w-0">
+                <p
+                  class="text-[11px] font-bold uppercase tracking-widest text-tryout-subtle"
+                >
+                  Fokus Materi
+                </p>
+
+                <p
+                  class="mt-1 text-base font-semibold leading-snug break-words text-tryout-text"
+                >
+                  {{ packet.subCategory }}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div
@@ -997,8 +1143,7 @@ onBeforeUnmount(() => {
                 </h3>
 
                 <p class="text-sm leading-relaxed text-tryout-muted text-justify">
-                  Bank soal kami disusun dengan bantuan teknologi AI yang disesuaikan dengan kisi-kisi. Jika Anda
-                  menemukan ketidaksesuaian, silakan Laporkan Soal atau diskusikan di grup komunitas Telegram kami.
+                 Soal tryout disusun dengan dukungan teknologi Artificial Intelligence (AI) yang disesuaikan dengan kisi-kisi.
                 </p>
               </div>
             </div>
@@ -1159,7 +1304,7 @@ onBeforeUnmount(() => {
               <template v-else>
                 <!-- Paid -->
                 <button
-                  v-if="transactionStatus === 'PAID'"
+                  v-if="displayStatus === 'PAID'"
                   type="button"
                   class="w-full font-black py-4 px-6 rounded-2xl flex items-center justify-center gap-3 text-sm uppercase tracking-widest bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all"
                   @click="router.push(OWNED_PACKAGE_ROUTE)"
@@ -1183,7 +1328,7 @@ onBeforeUnmount(() => {
 
                 <!-- Pending -->
                 <div
-                  v-else-if="transactionStatus === 'PENDING'"
+                  v-else-if="displayStatus === 'PENDING'"
                   class="space-y-3"
                 >
                   <button
